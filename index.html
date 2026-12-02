@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#6a3188">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PROMA">
+<title>PROMA — BCS MCQ</title>
+<meta name="description" content="PROMA offline-friendly BCS MCQ practice and PDF question importer">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#182033;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{padding:20px 16px;color:white;background:linear-gradient(135deg,#5b2c83,#8d3f91)}h1{margin:0;font-size:29px}.sub{opacity:.9}
+nav{display:flex;justify-content:flex-end;align-items:center;background:white;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:5;padding:10px 14px;gap:8px}
+nav label{font-weight:800;color:#6a3188;white-space:nowrap}nav select{max-width:230px;padding:10px;border:1px solid #d7dbe5;border-radius:12px;background:#fff;font-weight:700}
+.mini-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mini-actions button{flex:1;font-size:13px;padding:9px 10px}.mini-file{display:none}
+
+main{max-width:820px;margin:auto;padding:14px}.card{background:#fff;border-radius:16px;padding:15px;margin-bottom:12px;box-shadow:0 2px 10px #0001}
+button,input,select,textarea{font:inherit}.primary{width:100%;padding:13px;border:0;border-radius:12px;background:#6a3188;color:#fff;font-weight:800}.secondary{padding:10px 12px;border:1px solid #d7dbe5;border-radius:10px;background:#fff;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}input,select,textarea{width:100%;padding:11px;border:1px solid #d7dbe5;border-radius:10px;background:#fff}
+.hidden{display:none!important}.muted{color:#687286}.pill{display:inline-block;background:#f0e7f5;color:#6a3188;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:800}
+.progress{height:9px;background:#e7e9ef;border-radius:99px;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:#6a3188}
+.status{margin-top:10px;padding:10px;border-radius:10px;background:#f6f2f9}.warn{padding:10px;border-radius:10px;background:#fff7df;border:1px solid #efd37a}
+.aiq{border:1px solid #e1d9e7;border-radius:14px;padding:12px;margin:10px 0}.aiq h3{margin:7px 0;font-size:18px}.check{display:flex;gap:8px;align-items:center}.check input{width:auto}
+.question{font-size:18px;font-weight:750;line-height:1.5}.exam-option{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #e0e3eb;border-radius:12px;margin:8px 0;cursor:pointer}.exam-option input{width:auto;margin-top:4px;flex:none}.exam-option:has(input:checked){border-color:#6a3188;background:#f7f0fa}.bookmark{float:right;border:0;background:none;font-size:22px}.small{font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>PROMA</h1><div class="sub">Personal BCS MCQ • Gemini PDF Import</div></header>
+<nav><label for="pageMenu">☰ পেজ</label><select id="pageMenu" onchange="tab(this.value)"><option value="exam">📝 পরীক্ষা</option><option value="bank">📚 প্রশ্ন Bank</option><option value="book">🔖 Bookmarks</option><option value="pdf">📄 PDF থেকে প্রশ্ন</option><option value="stat">📊 Stats</option></select></nav>
+<main>
+<section id="exam">
+<div id="examSetup" class="card"><h2>📝 পরীক্ষা শুরু</h2><p class="muted">Question Bank থেকে নিজের মতো পরীক্ষা তৈরি করুন।</p>
+<label>প্রশ্নের সংখ্যা</label><select id="examCount"><option value="10">১০টি</option><option value="20">২০টি</option><option value="30">৩০টি</option><option value="50">৫০টি</option><option value="all">সব প্রশ্ন</option></select><br><br>
+<label>সময় (মিনিট)</label><select id="examMinutes"><option value="0">সময় ছাড়া</option><option value="10">১০ মিনিট</option><option value="20">২০ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select><br><br>
+<label class="check"><input type="checkbox" id="examShuffle" checked> প্রশ্ন এলোমেলোভাবে</label><br>
+<button class="primary" onclick="startExam()">পরীক্ষা শুরু করুন</button><div id="examSetupMsg" class="status"></div></div>
+<div id="examRun" class="card hidden"><div class="row"><span class="pill" id="examProgress">মোট প্রশ্ন: ০</span><span class="pill" id="examClock">সময়: --</span></div><div class="progress"><div id="examBar" class="bar"></div></div><p class="muted">সব প্রশ্ন একই পৃষ্ঠায়। উত্তর নির্বাচন করে নিচে পরীক্ষা জমা দিন।</p><div id="examQuestion"></div><button class="primary" style="margin-top:12px" onclick="submitExam(false)">পরীক্ষা শেষ / জমা</button></div>
+<div id="examResult" class="card hidden"></div><div id="examReview"></div>
+</section>
+<section id="bank" class="hidden"><div class="card"><input id="search" placeholder="প্রশ্ন খুঁজুন..." oninput="renderBank()"></div><div id="bankList"></div></section>
+<section id="book" class="hidden"><div class="card"><h2>🔖 Bookmarks</h2><p class="muted">Bookmark করা প্রশ্ন ফোনের এই ব্রাউজারেই সংরক্ষিত থাকবে। নিজে Bookmark সরানো বা ব্রাউজারের ডেটা মুছে ফেলা ছাড়া সাধারণত থাকবে।</p><div id="storageStatus" class="status">ফোনের লোকাল স্টোরেজ প্রস্তুত হচ্ছে…</div></div><div id="bookList"></div></section>
+
+<section id="pdf" class="hidden">
+<div class="card">
+<h2>📄 PDF → প্রশ্ন Bank</h2>
+<div style="padding:12px;border-radius:10px;background:#f0e7f5;border:1px solid #d7c2e5">
+<b>✨ Gemini AI দিয়ে PDF পড়ুন</b><p class="small">Gemini পৃষ্ঠার ছবি ও PDF-এর extracted text একসাথে দেখে প্রশ্ন/অপশন/উত্তর আলাদা করবে। এতে OCR-এর ভুল কমতে পারে, তবে Preview যাচাই করে নেবেন।</p>
+<label><b>Gemini API Key</b></label>
+<input id="geminiKey" type="password" autocomplete="off" placeholder="AIza… — আপনার API key এখানে দিন">
+<div class="small muted" style="margin-top:6px">Key এই ফাইলে বা localStorage-এ সেভ হবে না; এই পেজ খোলা থাকা পর্যন্তই রাখা হবে। Production অ্যাপে API key backend-এ রাখুন।</div>
+<div style="margin-top:10px"><select id="geminiModel"><option value="gemini-3.8-flash">Gemini Flash (recommended)</option><option value="gemini-3.5-flash-lite">Gemini Flash-Lite (lighter)</option></select></div>
+</div><br>
+<label><b>PDF নির্বাচন করো</b></label>
+<input id="pdfFile" type="file" accept="application/pdf">
+<div class="row" style="margin-top:10px"><div><label for="pageStart"><b>শুরু পৃষ্ঠা</b></label><input id="pageStart" type="number" min="1" step="1" value="1"></div><div><label for="pageEnd"><b>শেষ পৃষ্ঠা</b></label><input id="pageEnd" type="number" min="1" step="1" value="5"></div></div>
+<p class="small muted">একবারে ১–৫ পৃষ্ঠা নেওয়া ভালো। বড় PDF হলে আলাদা আলাদা রেঞ্জে চালাও—যেমন ১–৫, তারপর ৬–১০।</p>
+<p class="small muted">PDF import-এর জন্য Internet ও Gemini API Key প্রয়োজন। প্রশ্ন Bank, পরীক্ষা ও Bookmark পরে offline-এ ব্যবহার করা যাবে।</p>
+<br>
+<button class="primary" onclick="processPDF()">✨ Gemini দিয়ে PDF থেকে প্রশ্ন বের করুন</button>
+<div id="status" class="status hidden"></div><div id="prog" class="progress hidden"><div id="bar" class="bar"></div></div>
+</div>
+<div id="preview" class="card hidden">
+<h2>🤖 Smart Preview</h2>
+<p class="muted">PROMA প্রতিটি PDF পৃষ্ঠা আলাদা করে পড়ে। শুধু সম্পূর্ণ ও অর্থপূর্ণ MCQ (প্রশ্ন + অন্তত 3টি অর্থপূর্ণ অপশন) Preview-তে আনে। PDF-এ উত্তর লেখা থাকলে তবেই উত্তর ধরবে; না থাকলে নিজে থেকে উত্তর বানাবে না।</p>
+<div id="aiList"></div>
+<button class="primary" onclick="addSelected()">✅ নির্বাচিত প্রশ্নগুলো Bank-এ যোগ করুন</button>
+</div>
+</section>
+
+
+
+
+<section id="stat" class="hidden"><div class="card"><h2>📊 পরিসংখ্যান</h2><div id="statsContent"></div><button class="secondary" onclick="resetStats()">পরীক্ষার ইতিহাস মুছুন</button><div class="mini-actions"><button class="secondary" onclick="exportBackup()">⬇ Backup Export</button><button class="secondary" onclick="$('backupFile').click()">⬆ Backup Import</button></div><input class="mini-file" id="backupFile" type="file" accept=".json,application/json" onchange="importBackup()"><div id="backupStatus" class="small muted" aria-live="polite"></div></div></section>
+</main>
+
+<script>
+// One-time cache refresh helper: open this page with ?refresh=1 after replacing
+// index.html on the host. It clears the old cache, then reloads the new shell.
+(async function refreshOfflineShellIfRequested(){
+ try{
+  const u=new URL(location.href);
+  if(u.searchParams.get("refresh")==="1"&&"caches" in window){
+   u.searchParams.delete("refresh");
+   await caches.delete("proma-shell-v1");
+   location.replace(u.pathname+u.search+u.hash);
+  }
+ }catch(e){}
+})();
+let pdfjs=null;
+async function loadPdfJs(){
+ if(pdfjs)return pdfjs;
+ // PDF engine is loaded only when the user starts PDF import. The rest of PROMA
+ // is cached locally by the service worker and works without network.
+ pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");
+ pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
+ return pdfjs;
+}
+
+const BASE=[
+{id:1,s:"বাংলাদেশ বিষয়াবলি",q:"বাংলাদেশের সংবিধান কার্যকর হয় কবে?",o:["১৬ ডিসেম্বর ১৯৭১","৪ নভেম্বর ১৯৭২","১৬ ডিসেম্বর ১৯৭২","২৬ মার্চ ১৯৭৩"],a:1},
+{id:2,s:"বাংলাদেশ বিষয়াবলি",q:"বাংলাদেশের জাতীয় সংসদের মেয়াদ কত বছর?",o:["৪","৫","৬","৭"],a:1},
+{id:3,s:"আন্তর্জাতিক",q:"জাতিসংঘ প্রতিষ্ঠিত হয় কোন সালে?",o:["১৯৪৫","১৯৪৬","১৯৫০","১৯৫৫"],a:0},
+{id:4,s:"ইংরেজি",q:"Choose the correct synonym of 'Abundant'.",o:["Scarce","Plentiful","Tiny","Weak"],a:1}
+];
+function readStore(key,fallback){try{const value=JSON.parse(localStorage.getItem(key)||"null");return value??fallback;}catch(e){return fallback;}}
+let imported=readStore("proma_v16_imported",[]);if(!Array.isArray(imported))imported=[];
+// Validate locally stored questions before rendering; malformed old data is skipped safely.
+const usedQuestionIds=new Set(BASE.map(q=>String(q.id)));
+imported=imported.filter(raw=>raw&&typeof raw.q==="string"&&raw.q.trim().length>=2&&Array.isArray(raw.o)&&raw.o.length>=2&&raw.o.length<=6&&raw.o.every(v=>typeof v==="string"&&v.trim())&&Number.isInteger(raw.a)&&(raw.a===-1||(raw.a>=0&&raw.a<raw.o.length))).map(raw=>{
+ let id=Number(raw.id);if(!Number.isSafeInteger(id)||id<1||usedQuestionIds.has(String(id))){id=Date.now();while(usedQuestionIds.has(String(id)))id++;}usedQuestionIds.add(String(id));
+ return {...raw,id,q:raw.q.trim(),o:raw.o.map(v=>v.trim()),a:raw.a,s:String(raw.s||"অন্যান্য").slice(0,120)};
+});
+let Q=BASE.concat(imported);
+let books=readStore("proma_v16_book",[]);if(!Array.isArray(books))books=[];let candidates=[];
+let attempts=readStore("proma_attempts",[]);if(!Array.isArray(attempts))attempts=[];
+attempts=attempts.filter(a=>a&&typeof a.date==="string"&&Number.isFinite(Date.parse(a.date))&&Number.isFinite(a.total)&&Number.isFinite(a.correct)&&Number.isFinite(a.percent)&&a.total>=0&&a.correct>=0&&a.correct<=a.total&&a.percent>=0&&a.percent<=100).map(a=>{const subjects={};if(a.bySubject&&typeof a.bySubject==="object"&&!Array.isArray(a.bySubject))for(const [name,v] of Object.entries(a.bySubject)){if(v&&Number.isFinite(v.total)&&Number.isFinite(v.correct)&&v.total>=0&&v.correct>=0&&v.correct<=v.total)subjects[String(name).slice(0,120)]={total:v.total,correct:v.correct};}return {...a,bySubject:subjects};});
+let exam=null, examIndex=0, examTimer=null, examRemaining=0;
+// PROMA stores only question data, bookmark IDs and compact exam summaries on this device. PDF files are never saved.
+
+function $(x){return document.getElementById(x)}
+function esc(s){return String(s??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
+function save(){
+ try{
+  // Deduplicate bookmark IDs and imported questions to keep device storage small.
+  books=[...new Set(books.map(String))].map(x=>/^\d+$/.test(x)?Number(x):x);
+  const seen=new Set(); imported=imported.filter(x=>{const k=String(x.q||"").toLowerCase().replace(/[^\u0980-\u09ffa-z0-9]/gi,"");if(!k||seen.has(k))return false;seen.add(k);return true;});
+  attempts=attempts.slice(0,100);
+  localStorage.setItem("proma_v16_imported",JSON.stringify(imported));localStorage.setItem("proma_v16_book",JSON.stringify(books));localStorage.setItem("proma_attempts",JSON.stringify(attempts));
+  updateStorageStatus();
+ }catch(e){alert("ফোনের স্টোরেজে ডেটা সেভ করা যায়নি। কিছু পুরোনো প্রশ্ন/পরীক্ষার ইতিহাস মুছে আবার চেষ্টা করুন।");}
+}
+async function setupLocalStorage(){
+ try{if(navigator.storage?.persist){const persisted=await navigator.storage.persist();} }catch(e){}
+ updateStorageStatus();
+}
+async function updateStorageStatus(){
+ const el=$("storageStatus");if(!el)return;
+ let bytes=0;try{for(const k of ["proma_v16_imported","proma_v16_book","proma_attempts"]){bytes+=(localStorage.getItem(k)||"").length*2;}}catch(e){}
+ const kb=Math.max(1,Math.round(bytes/1024));let persistent="";
+ try{if(navigator.storage?.persisted){persistent=await navigator.storage.persisted()?" • ব্রাউজার ডেটা ধরে রাখার অনুমতি আছে":" • ব্রাউজারের ডেটা মুছলে হারাতে পারে";}}catch(e){}
+ el.textContent=`এই ডিভাইসে সংরক্ষিত: প্রায় ${kb} KB${persistent}। PDF ফাইল নিজে সংরক্ষণ করা হয় না।`;
+}
+function tab(t){["exam","bank","book","pdf","stat"].forEach(x=>$(x).classList.toggle("hidden",x!==t));if($("pageMenu"))$("pageMenu").value=t;if(t==="bank")renderBank();if(t==="book")renderBook();if(t==="stat")renderStats()}
+function renderBank(){let s=($("search").value||"").toLowerCase();$("bankList").innerHTML=Q.filter(x=>(x.q+" "+x.o.join(" ")).toLowerCase().includes(s)).map(card).join("")||'<div class="card">কোনো প্রশ্ন নেই।</div>'}
+function card(x){const saved=imported.some(q=>String(q.id)===String(x.id));return `<div class="card"><button class="bookmark" onclick="toggleBook(${x.id})" aria-label="Bookmark">🔖</button><span class="pill">${esc(x.s)}</span><div class="question">${esc(x.q)}</div><div class="small muted">উত্তর: ${esc(x.o[x.a]||"")}</div><br><button class="secondary" onclick="toggleBook(${x.id})">${books.some(id=>String(id)===String(x.id))?"Bookmark সরান":"Bookmark করুন"}</button>${saved?` <button class="secondary" style="color:#b42318" onclick="deleteQuestion(${x.id})">Bank থেকে মুছুন</button>`:""}</div>`}
+function deleteQuestion(id){const q=imported.find(x=>String(x.id)===String(id));if(!q)return;if(!confirm("এই প্রশ্নটি Question Bank থেকে স্থায়ীভাবে মুছে ফেলবে?"))return;imported=imported.filter(x=>String(x.id)!==String(id));books=books.filter(x=>String(x)!==String(id));Q=BASE.concat(imported);save();renderBank();renderBook();if(exam)alert("চলমান পরীক্ষার প্রশ্নে পরিবর্তন হবে না; পরের পরীক্ষায় প্রশ্নটি থাকবে না।");}
+function renderBook(){$("bookList").innerHTML=Q.filter(x=>books.some(id=>String(id)===String(x.id))).map(card).join("")||'<div class="card">কোনো Bookmark নেই।</div>'}
+function toggleBook(id){let i=books.findIndex(x=>String(x)===String(id));if(i<0)books.push(id);else books.splice(i,1);save();renderBank();renderBook()}
+function st(s){$("status").classList.remove("hidden");$("status").textContent=s}
+function pg(n){$("prog").classList.remove("hidden");$("bar").style.width=n+"%"}
+
+function geminiKey(){return ($("geminiKey").value||"").trim();}
+function canvasJpegData(canvas){return canvas.toDataURL("image/jpeg",0.82).split(",")[1];}
+function parseGeminiJson(text){
+  let t=(text||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/i,"");
+  try{return JSON.parse(t);}catch(e){}
+  const a=t.indexOf("{"),b=t.lastIndexOf("}");
+  if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));
+  throw new Error("Gemini-এর JSON response পড়া যায়নি। আবার চেষ্টা করুন।");
+}
+async function geminiPage(pdf,pageNo,apiKey,model){
+  const page=await pdf.getPage(pageNo), viewport=page.getViewport({scale:1.65});
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+  canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+  await page.render({canvasContext:ctx,viewport}).promise;
+  const textContent=await page.getTextContent();
+  const extracted=textContent.items.map(x=>x.str).join(" ").slice(0,12000);
+  const prompt=`এই পৃষ্ঠাটি একটি BCS/বাংলা/ইংরেজি MCQ বই বা প্রশ্নপত্রের অংশ। ছবিটি নিজে ভালোভাবে পড়ো; OCR বা extracted text-এ ভুল থাকলে ছবিকে অগ্রাধিকার দাও। কেবল পৃষ্ঠায় থাকা সম্পূর্ণ MCQ বের করো। প্রশ্ন, অপশন ও উত্তর হুবহু/সঠিকভাবে বাংলার অক্ষরসহ রাখো। কোনো প্রশ্ন বা উত্তর অনুমান করে তৈরি করবে না। সাধারণত ৪টি অপশন থাকে; পৃষ্ঠায় যতগুলি আছে ততগুলিই দাও। উত্তর পৃষ্ঠায় না থাকলে answerIndex=-1। উত্তর লেখা থাকলে A/B/C/D বা ক/খ/গ/ঘ অনুযায়ী 0-based answerIndex দাও। প্রশ্ন অসম্পূর্ণ/অস্পষ্ট হলে বাদ দাও। নিচের extracted text সহায়ক, কিন্তু ছবিই মূল উৎস:\n${extracted}\n\nশুধু JSON object ফেরত দাও এই shape-এ: {"questions":[{"question":"...","options":["...","...","..."],"answerIndex":-1,"subject":"Imported PDF"}]}`;
+  const imageData=canvasJpegData(canvas);canvas.width=0;canvas.height=0;page.cleanup?.();
+  const controller=new AbortController();const requestTimeout=setTimeout(()=>controller.abort(),90000);let response;
+  try{response=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+    method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":apiKey},
+    body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:"image/jpeg",data:imageData}}]}],generationConfig:{responseMimeType:"application/json",temperature:0.1}}),signal:controller.signal
+  });}catch(e){if(e.name==="AbortError")throw new Error("Gemini response পেতে ৯০ সেকেন্ডের বেশি সময় লেগেছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");throw e;}finally{clearTimeout(requestTimeout);}
+  const data=await response.json();
+  if(!response.ok){const msg=data?.error?.message||("HTTP "+response.status);throw new Error("Gemini API: "+msg);}
+  const out=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
+  if(!out)throw new Error("Gemini থেকে কোনো response আসেনি (সম্ভবত safety/limit)।");
+  return parseGeminiJson(out);
+}
+async function processPDFGemini(pdf,start,end){
+  const key=geminiKey();if(!key)throw new Error("Gemini API Key দিন।");
+  const model=$("geminiModel").value||"gemini-3.8-flash";let found=[];
+  const total=end-start+1;let pageError=null;
+  for(let p=start;p<=end;p++){
+    st(`Gemini পৃষ্ঠা ${p}/${pdf.numPages} পড়ছে… (${p-start+1}/${total})`);pg(5+Math.round((p-start+1)/total*85));
+    let result,attempt=0;
+    while(true){try{result=await geminiPage(pdf,p,key,model);break;}catch(err){const msg=String(err.message||err);if(attempt>=2||!/(429|500|502|503|504|busy|overloaded|rate|limit|resource[_ ]exhausted|internal)/i.test(msg)){pageError={message:msg,page:p};break;}attempt++;st(`Gemini ব্যস্ত—পৃষ্ঠা ${p} আবার চেষ্টা হচ্ছে (${attempt}/2)…`);await new Promise(resolve=>setTimeout(resolve,3000*attempt));}}
+    if(pageError)break;
+    if(p<end)await new Promise(resolve=>setTimeout(resolve,1500));
+    const qs=Array.isArray(result.questions)?result.questions:[];
+    qs.forEach(q=>{
+      const question=String(q.question||q.q||"").trim();
+      const options=(Array.isArray(q.options)?q.options:Array.isArray(q.o)?q.o:[]).map(v=>String(v||"").trim()).filter(Boolean).slice(0,4);
+      let rawAi=q.answerIndex; let ai=-1;
+      if(typeof rawAi==="string"){
+        const z=rawAi.trim().toUpperCase();
+        if(/^[A-D]$/.test(z))ai=z.charCodeAt(0)-65;
+        else if(/^[কখগঘ]$/.test(z))ai="কখগঘ".indexOf(z);
+        else if(/^\d+$/.test(z))ai=Number(z);
+      } else if(Number.isInteger(rawAi)) ai=rawAi;
+      if(ai<0||ai>=options.length)ai=-1;
+      // If answer text is explicitly supplied, resolve it against the original options.
+      const answerText=String(q.answer||q.answerText||"").trim();
+      if(answerText){const exact=options.findIndex(o=>o.trim()===answerText);if(exact>=0)ai=exact;else if(ai<0)ai=-1;}
+      if(question.length>=8&&options.length>=3)found.push({q:question,options,answerIndex:ai,answerText:ai>=0?options[ai]:"",subject:String(q.subject||"Imported PDF"),page:p,confidence:.9});
+    });
+  }
+  const seen=new Set();candidates=found.filter(x=>{const k=x.q.toLowerCase().replace(/[^\u0980-\u09ffa-z0-9]/gi,"");if(seen.has(k))return false;seen.add(k);return true;});
+  pg(100);renderCandidates();st(pageError?`পৃষ্ঠা ${start}–${pageError.page-1} থেকে ${candidates.length}টি প্রশ্ন পাওয়া গেছে। পৃষ্ঠা ${pageError.page}-এ সমস্যা: ${pageError.message}। পাওয়া প্রশ্নগুলো Preview থেকে Bank-এ যোগ করে, পরে ওই পৃষ্ঠা আবার চালাও।`:`Gemini থেকে ${candidates.length}টি সম্ভাব্য MCQ পাওয়া গেছে। Preview যাচাই করুন।`);
+}
+
+async function processPDF(){
+ const file=$("pdfFile").files[0];if(!file)return alert("আগে PDF নির্বাচন করো।");
+ const key=geminiKey();if(!key)return alert("PDF থেকে প্রশ্ন বের করতে Gemini API Key দিন।");
+ let pdf=null;
+ try{
+   const startPage=Number.parseInt($("pageStart").value||"1",10),endPage=Number.parseInt($("pageEnd").value||"5",10);
+   if(!Number.isInteger(startPage)||!Number.isInteger(endPage)||startPage<1||endPage<startPage)throw new Error("শুরু ও শেষ পৃষ্ঠা সঠিকভাবে দিন।");
+   st("PDF reader লোড হচ্ছে…");pg(3);
+   await loadPdfJs();
+   const data=await file.arrayBuffer();pdf=await pdfjs.getDocument({data}).promise;
+   if(endPage>pdf.numPages)throw new Error(`PDF-এ মোট ${pdf.numPages} পৃষ্ঠা আছে। সেই অনুযায়ী শেষ পৃষ্ঠা দিন।`);
+   if(endPage-startPage+1>5)throw new Error("একবারে সর্বোচ্চ ৫ পৃষ্ঠা চালান। যেমন ১–৫, তারপর ৬–১০। এতে Gemini busy হওয়ার ঝুঁকি কমবে।");
+   candidates=[];$("aiList").innerHTML="";$("preview").classList.add("hidden");
+   await processPDFGemini(pdf,startPage,endPage);
+ }catch(e){st("সমস্যা: "+e.message);alert("সমস্যা: "+e.message);}
+}
+function renderCandidates(){
+ $("preview").classList.remove("hidden");
+ $("aiList").innerHTML=candidates.map((x,i)=>`<div class="aiq">
+ <label class="check"><input type="checkbox" id="sel${i}" checked><b>এই প্রশ্নটি রাখব</b></label>
+ <div class="small muted">পৃষ্ঠা ${x.page||"—"} • ${x.answerIndex>=0?"PDF-এ উত্তর পাওয়া গেছে":"উত্তর পাওয়া যায়নি"} • confidence ${Math.round(x.confidence*100)}%</div>
+ <h3>${i+1}. ${esc(x.q)}</h3>
+ ${x.options.map((o,j)=>`<div>${String.fromCharCode(65+j)}. ${esc(o)}</div>`).join("")}
+ <p class="small muted">উত্তর: ${x.answerIndex>=0?String.fromCharCode(65+x.answerIndex):"নির্ধারিত নয়"}</p>
+ <textarea id="q${i}" style="min-height:65px">${esc(x.q)}</textarea>
+ <input id="a${i}" placeholder="সঠিক option (A/B/C/D) — PDF-এ থাকলে স্বয়ংক্রিয়ভাবে বসবে" value="${x.answerIndex>=0?String.fromCharCode(65+x.answerIndex):""}">
+ </div>`).join("")||"<p>কোনো সম্পূর্ণ/অর্থপূর্ণ MCQ পাওয়া যায়নি।</p>";
+}
+function addSelected(){
+ let n=0, skipped=0, unanswered=0;
+ // Build duplicate index from both built-in and already-saved questions.
+ const questionKey=value=>String(value||"").toLowerCase().normalize("NFKC").replace(/[^\u0980-\u09ffa-z0-9]/gi,"");
+ const existing=new Set(Q.map(item=>questionKey(item.q)).filter(Boolean));
+ candidates.forEach((x,i)=>{
+  if(!$("sel"+i)?.checked)return;
+  let q=$("q"+i)?.value.trim();
+  if(!q||q.length<8)return;
+  const key=questionKey(q);
+  if(existing.has(key)){skipped++;return;}
+  let ans=$("a"+i)?.value.trim().toUpperCase()||"";
+  let ai="ABCD".indexOf(ans);
+  if(ai<0) ai=Number.isInteger(x.answerIndex)?x.answerIndex:-1;
+  const options=Array.isArray(x.options)?x.options.slice(0,4).map(v=>String(v||"").trim()):[];
+  if(ai<0||ai>=options.length){unanswered++;return;}
+  if(options.length<3||options.some(v=>!v)){unanswered++;return;}
+  const id=Date.now()+i;
+  imported.push({id,s:"Imported PDF",q,o:options,a:ai,answerKnown:true,page:x.page});
+  existing.add(key);n++;
+ });
+ Q=BASE.concat(imported);
+ save();
+ renderBank();
+ const message=n+"টি নতুন প্রশ্ন Bank-এ যোগ হয়েছে। "+(skipped?skipped+"টি duplicate বাদ দেওয়া হয়েছে। ":"")+(unanswered?unanswered+"টি প্রশ্নে উত্তর/অপশন অসম্পূর্ণ থাকায় যোগ হয়নি। ":"")+"প্রশ্ন ফোনের ব্রাউজারে সংরক্ষিত হয়েছে।";
+ if(n>0){
+   // Reset the PDF import workspace after a successful bank add, ready for the next PDF.
+   candidates=[];
+   $("aiList").innerHTML="";
+   $("preview").classList.add("hidden");
+   $("pdfFile").value="";
+   $("pageStart").value="1";$("pageEnd").value="5";
+   $("prog").classList.add("hidden");$("bar").style.width="0%";
+   st(message+" এখন নতুন PDF নির্বাচন করতে পারবেন।");
+   tab("pdf");
+ }else{
+   st(message);
+   alert(message);
+ }
+}
+
+function shuffleArray(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+function startExam(){
+ const available=Q.filter(x=>Array.isArray(x.o)&&x.o.length>=2&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length);
+ if(!available.length){$("examSetupMsg").textContent="পরীক্ষার জন্য উত্তরসহ প্রশ্ন নেই। PDF থেকে উত্তরসহ প্রশ্ন যোগ করুন।";return;}
+ let pool=available.slice();if($("examShuffle").checked)shuffleArray(pool);
+ const wanted=$("examCount").value==="all"?pool.length:Number($("examCount").value);pool=pool.slice(0,wanted);
+ exam=pool.map(q=>({q,answer:null}));examIndex=0;$("examSetup").classList.add("hidden");$("examResult").classList.add("hidden");$("examReview").innerHTML="";$("examRun").classList.remove("hidden");
+ examRemaining=Number($("examMinutes").value)*60;updateExamClock();if(examTimer)clearInterval(examTimer);if(examRemaining>0)examTimer=setInterval(()=>{examRemaining--;updateExamClock();if(examRemaining<=0)submitExam(true);},1000);renderExamQuestion();
+}
+function updateExamClock(){if($("examClock"))$("examClock").textContent=examRemaining>0?`সময়: ${Math.floor(examRemaining/60)}:${String(examRemaining%60).padStart(2,"0")}`:"সময়: নেই";}
+function renderExamQuestion(){
+ if(!exam)return;
+ $("examProgress").textContent=`মোট প্রশ্ন: ${exam.length}`;
+ $("examBar").style.width="100%";
+ $("examQuestion").innerHTML=exam.map((item,idx)=>`<div class="aiq" style="margin:14px 0"><div class="pill">প্রশ্ন ${idx+1}/${exam.length}</div><div class="question" style="margin:10px 0">${esc(item.q.q)}</div>${item.q.o.map((o,i)=>`<label class="exam-option"><input type="radio" name="examAnswer${idx}" value="${i}" ${item.answer===i?"checked":""} onchange="exam[${idx}].answer=${i}"><span>${String.fromCharCode(65+i)}. ${esc(o)}</span></label>`).join("")}</div>`).join("");
+}
+function examPrev(){if(examIndex>0){examIndex--;renderExamQuestion();}}
+function examNext(){if(examIndex<exam.length-1){examIndex++;renderExamQuestion();}else submitExam(false);}
+function submitExam(auto){if(!exam||exam._submitted)return;exam._submitted=true;if(examTimer){clearInterval(examTimer);examTimer=null;}const total=exam.length,answered=exam.filter(x=>x.answer!==null).length,correct=exam.filter(x=>x.answer===x.q.a).length,wrong=answered-correct,blank=total-answered,percent=Math.round(correct/total*100);const record={date:new Date().toISOString(),total,answered,correct,wrong,blank,percent,bySubject:{}};exam.forEach(x=>{const subject=x.q.s||"অন্যান্য";record.bySubject[subject]??={total:0,correct:0};record.bySubject[subject].total++;if(x.answer===x.q.a)record.bySubject[subject].correct++;});attempts.unshift(record);attempts=attempts.slice(0,100);save();$("examRun").classList.add("hidden");$("examSetup").classList.remove("hidden");$("examResult").classList.remove("hidden");$("examResult").innerHTML=`<h2>${auto?"⏰ সময় শেষ":"🎯 পরীক্ষার ফল"}</h2><div class="question">${correct}/${total} • ${percent}%</div><p>উত্তর দিয়েছ: ${answered} • ভুল: ${wrong} • ফাঁকা: ${blank}</p><button class="primary" onclick="showExamReview()">উত্তর ও ব্যাখ্যা দেখুন</button><button class="secondary" style="margin-top:8px" onclick="startExam()">আবার পরীক্ষা দিন</button>`;$("examReview").innerHTML="";}
+function showExamReview(){if(!exam)return;$("examReview").innerHTML=exam.map((x,i)=>`<div class="card"><b>${i+1}. ${esc(x.q.q)}</b><p>তোমার উত্তর: ${x.answer===null?"দাওনি":esc(x.q.o[x.answer])}</p><p>সঠিক উত্তর: ${esc(x.q.o[x.q.a])}</p><p class="pill">${x.answer===x.q.a?"সঠিক":"ভুল / ফাঁকা"}</p></div>`).join("");}
+function renderStats(){updateBackupSummary();const totalQ=Q.length,booked=books.length,n=attempts.length,avg=n?Math.round(attempts.reduce((a,x)=>a+x.percent,0)/n):0,best=n?Math.max(...attempts.map(x=>x.percent)):0,latest=attempts[0],subjects={};attempts.forEach(x=>Object.entries(x.bySubject||{}).forEach(([name,v])=>{subjects[name]??={total:0,correct:0};subjects[name].total+=v.total;subjects[name].correct+=v.correct;}));const subjectHtml=Object.entries(subjects).map(([name,v])=>`<div class="status">${esc(name)} — ${v.correct}/${v.total} (${Math.round(v.correct/v.total*100)}%)</div>`).join("");$("statsContent").innerHTML=`<div class="row"><div class="card"><b>${totalQ}</b><div class="muted">মোট প্রশ্ন</div></div><div class="card"><b>${booked}</b><div class="muted">Bookmark</div></div></div><div class="row"><div class="card"><b>${n}</b><div class="muted">পরীক্ষা</div></div><div class="card"><b>${avg}%</b><div class="muted">গড় স্কোর</div></div><div class="card"><b>${best}%</b><div class="muted">সেরা স্কোর</div></div></div>${latest?`<p>সর্বশেষ: ${new Date(latest.date).toLocaleString("bn-BD")} — ${latest.correct}/${latest.total} (${latest.percent}%)</p>`:"<p class='muted'>এখনো কোনো পরীক্ষা দেওয়া হয়নি।</p>"}<h3>বিষয়ভিত্তিক ফল</h3>${subjectHtml||"<p class='muted'>পরীক্ষা দিলে বিষয়ভিত্তিক ফল এখানে দেখা যাবে।</p>"}<h3>সাম্প্রতিক পরীক্ষা</h3>${attempts.slice(0,10).map(x=>`<div class="status">${new Date(x.date).toLocaleDateString("bn-BD")} • ${x.correct}/${x.total} • ${x.percent}%</div>`).join("")}`;}
+function backupQuestionKey(value){return String(value||"").toLowerCase().normalize("NFKC").replace(/[^\u0980-\u09ffa-z0-9]/gi,"");}
+function updateBackupSummary(){
+ const el=$("backupStatus");if(!el)return;
+ el.textContent=`${Q.length} প্রশ্ন • ${books.length} Bookmark • ${attempts.length} পরীক্ষা`;
+}
+function exportBackup(){
+ try{
+  const payload={format:"PROMA_BACKUP",version:1,exportedAt:new Date().toISOString(),questions:Q.map(q=>({id:q.id,s:q.s||"অন্যান্য",q:q.q,o:Array.isArray(q.o)?q.o:[],a:q.a,page:q.page??null})),bookmarks:books.slice(),attempts:attempts.slice(0,100)};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  const stamp=new Date().toISOString().slice(0,10);
+  a.href=url;a.download=`PROMA_Backup_${stamp}.json`;a.style.display="none";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  $("backupStatus").textContent=`Backup তৈরি হয়েছে: ${payload.questions.length}টি প্রশ্ন, ${payload.bookmarks.length}টি Bookmark ও ${payload.attempts.length}টি পরীক্ষার রেকর্ড। iPhone-এর Files app-এ ফাইলটি Save করো।`;
+ }catch(e){alert("Backup তৈরি করা যায়নি। আবার চেষ্টা করো।");}
+}
+async function importBackup(){
+ const input=$("backupFile"),file=input.files&&input.files[0];
+ if(!file){alert("আগে Files app থেকে PROMA JSON Backup ফাইল নির্বাচন করো।");return;}
+ if(file.size>20*1024*1024){alert("Backup ফাইলটি ২০ MB-এর বেশি। এই ফাইলটি Import করা যাচ্ছে না।");return;}
+ let data;
+ try{data=JSON.parse(await file.text());}catch(e){alert("এই ফাইলটি সঠিক JSON Backup নয় বা পড়া যাচ্ছে না।");return;}
+ if(!data||data.format!=="PROMA_BACKUP"||data.version!==1||!Array.isArray(data.questions)){alert("এটি PROMA Backup format নয়। PROMA থেকে Export করা JSON ফাইল নির্বাচন করো।");return;}
+ if(data.questions.length>50000){alert("Backup-এ প্রশ্নের সংখ্যা সীমার বেশি।");return;}
+ if(!confirm(`Backup-এ ${data.questions.length}টি প্রশ্ন আছে। Import করলে বর্তমান ডেটা মুছবে না; duplicate প্রশ্ন মিলিয়ে নতুন প্রশ্ন যোগ হবে। চালিয়ে যাব?`))return;
+ const existingByKey=new Map();Q.forEach(q=>{const k=backupQuestionKey(q.q);if(k&&!existingByKey.has(k))existingByKey.set(k,q);});
+ const idMap=new Map();let added=0,duplicates=0,invalid=0;
+ const usedIds=new Set(Q.map(q=>String(q.id)));
+ function newQuestionId(){let id=Date.now();while(usedIds.has(String(id)))id++;usedIds.add(String(id));return id;}
+ for(const raw of data.questions){
+  if(!raw||typeof raw.q!=="string"||!Array.isArray(raw.o)||!Number.isInteger(raw.a)||raw.a<0||raw.a>=raw.o.length||raw.o.length<2||raw.o.length>6){invalid++;continue;}
+  const q=raw.q.trim(),o=raw.o.map(x=>String(x??"").trim());
+  if(q.length<2||q.length>3000||o.some(x=>!x||x.length>1000)){invalid++;continue;}
+  const k=backupQuestionKey(q);if(!k){invalid++;continue;}
+  const prior=existingByKey.get(k);
+  if(prior){if(raw.id!==undefined)idMap.set(String(raw.id),prior.id);duplicates++;continue;}
+  // Assign a safe numeric local ID; backup IDs are untrusted input.
+  const id=newQuestionId();
+  const item={id,s:String(raw.s||"Imported Backup").slice(0,120),q,o,a:raw.a,answerKnown:true};if(Number.isFinite(raw.page)&&raw.page>0)item.page=raw.page;
+  imported.push(item);existingByKey.set(k,item);Q.push(item);if(raw.id!==undefined)idMap.set(String(raw.id),id);added++;
+ }
+ const incomingBooks=Array.isArray(data.bookmarks)?data.bookmarks:[];
+ let bookAdded=0;
+ for(const oldId of incomingBooks){
+  const mapped=idMap.has(String(oldId))?idMap.get(String(oldId)):oldId;
+  const exists=Q.some(q=>String(q.id)===String(mapped));
+  if(exists&&!books.some(x=>String(x)===String(mapped))){books.push(mapped);bookAdded++;}
+ }
+ const incomingAttempts=Array.isArray(data.attempts)?data.attempts:[];
+ const attemptKeys=new Set(attempts.map(x=>`${x.date}|${x.total}|${x.correct}|${x.percent}`));
+ let attemptAdded=0;
+ for(const a of incomingAttempts){
+  if(!a||typeof a.date!=="string"||!Number.isFinite(Date.parse(a.date))||!Number.isFinite(a.total)||!Number.isFinite(a.correct)||!Number.isFinite(a.percent)||a.total<0||a.correct<0||a.correct>a.total||a.percent<0||a.percent>100)continue;
+  const safeBySubject={};
+  if(a.bySubject&&typeof a.bySubject==="object"&&!Array.isArray(a.bySubject))for(const [name,v] of Object.entries(a.bySubject)){if(v&&Number.isFinite(v.total)&&Number.isFinite(v.correct)&&v.total>=0&&v.correct>=0&&v.correct<=v.total)safeBySubject[String(name).slice(0,120)]={total:v.total,correct:v.correct};}
+  const cleanAttempt={date:a.date,total:a.total,answered:Number.isFinite(a.answered)?a.answered:0,correct:a.correct,wrong:Number.isFinite(a.wrong)?a.wrong:0,blank:Number.isFinite(a.blank)?a.blank:0,percent:a.percent,bySubject:safeBySubject};
+  const key=`${cleanAttempt.date}|${cleanAttempt.total}|${cleanAttempt.correct}|${cleanAttempt.percent}`;if(attemptKeys.has(key))continue;attemptKeys.add(key);attempts.push(cleanAttempt);attemptAdded++;
+ }
+ attempts=attempts.slice(0,100);Q=BASE.concat(imported);save();renderBank();renderBook();renderStats();input.value="";
+ const message=`Import সম্পন্ন: ${added}টি নতুন প্রশ্ন, ${duplicates}টি duplicate বাদ, ${bookAdded}টি নতুন Bookmark, ${attemptAdded}টি পরীক্ষার রেকর্ড যোগ হয়েছে।`+(invalid?` ${invalid}টি অসম্পূর্ণ/অকার্যকর item বাদ গেছে।`:"");
+ $("backupStatus").textContent=message;alert(message);
+}
+function resetStats(){if(!confirm("সব পরীক্ষার ইতিহাস মুছে ফেলবেন?"))return;attempts=[];save();renderStats();}
+renderBank();setupLocalStorage();
+// Offline app shell: cache this page and manifest on first online visit.
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+</script>
+</body></html>
